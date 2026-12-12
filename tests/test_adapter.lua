@@ -973,6 +973,26 @@ now = first_sound + 0.1
 assert(output_api.Emit("test/player", player, { source = "server_confirmed_work", semantic_key = "distinct" }),
     "rejected sound replay extended cross-route dedupe")
 assert(#vibrations == before + 2)
+
+-- A silent parameter must not consume the next real sound's dedupe window.
+now = now + 1
+before = #vibrations
+local footstep = "dontstarve/characters/walter/woby/big/footstep"
+SoundEmitter.PlaySoundWithParams(player_emitter, footstep, { intensity = 0 })
+assert(#vibrations == before)
+now = now + 0.033
+SoundEmitter.PlaySoundWithParams(player_emitter, footstep, { intensity = 1 })
+assert(#vibrations == before + 1, "a silent parameter swallowed the next footstep")
+SoundEmitter.PlaySoundWithParams(player_emitter, footstep, { intensity = 1 })
+assert(#vibrations == before + 1, "the audible footstep did not start a dedupe window")
+now = now + 1
+before = #vibrations
+SoundEmitter.PlaySound(player_emitter, "test/player", nil, 0)
+assert(#vibrations == before)
+-- Keep the native sound authoritative over the action bridge even when
+-- the original volume explicitly muted the effect.
+assert(not output_api.Emit("test/player", player, { source = "server_confirmed_work" }))
+assert(#vibrations == before, "the action bridge overrode a muted sound")
 output_api.Shutdown()
 
 print("adapter behavior tests passed")
