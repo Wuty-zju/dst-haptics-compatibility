@@ -81,7 +81,7 @@ def lua_sources(root):
 def source_files(root):
     files = [
         path for path in root.iterdir()
-        if path.is_file() and path.suffix not in (".zip", ".log")
+        if path.name != ".git" and path.is_file() and path.suffix not in (".zip", ".log")
     ]
     for directory in SOURCE_DIRECTORIES:
         files.extend(
