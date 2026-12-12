@@ -149,10 +149,8 @@ function Adapter.Install(config, LoadLocalModule)
         ))
     end
 
-    local function DedupeWindow(effect, profile)
-        if profile.loop then
-            return 0.20
-        elseif IsUIEffect(effect) then
+    local function DedupeWindow(effect)
+        if IsUIEffect(effect) then
             return 0.025
         elseif effect.category == "BOSS" then
             return 0.060
@@ -209,8 +207,10 @@ function Adapter.Install(config, LoadLocalModule)
         for i = 1, #profile.pulses do
             local pulse = profile.pulses[i]
             local magnitude = Clamp(base * pulse[3], 0, 1)
-            local _, calibrated = CalibratePulse(pulse[2], magnitude)
-            strongest = math.max(strongest, calibrated)
+            if state.config.debug then
+                local _, calibrated = CalibratePulse(pulse[2], magnitude)
+                strongest = math.max(strongest, calibrated)
+            end
             if pulse[1] <= 0 then
                 AddPulse(channel, pulse[2], magnitude, duration_scale, generation)
             else
@@ -224,6 +224,7 @@ function Adapter.Install(config, LoadLocalModule)
             end
         end
         DebugLog(effect, entity, distance, raw, strongest, profile.total * time_scale, channel, false, "accepted", source, params, parameter_scale)
+        return generation == state.generation
     end
 
     local loops = Loops.New(state, {
@@ -282,14 +283,15 @@ function Adapter.Install(config, LoadLocalModule)
             DebugLog(effect, entity, distance, NumberOr(effect.vibration_intensity, 1), 0, profile.total, ChannelFor(effect, profile), true, "cross_path_duplicate", source)
             return false
         end
-        local key = dedupe_key or (event .. "|" .. EntityKey(entity) .. "|" .. tostring(name or "oneshot")
+        local key = dedupe_key or (cross_key .. "|" .. tostring(name or "oneshot")
             .. "|" .. tostring(NumberOr(volume, 1)))
         local last = state.recent[key]
-        if last ~= nil and now - last < DedupeWindow(effect, profile) then
+        if last ~= nil and now - last < DedupeWindow(effect) then
             DebugLog(effect, entity, distance, NumberOr(effect.vibration_intensity, 1), 0, profile.total, ChannelFor(effect, profile), true, "deduplicated", source)
             return false
         end
-        state.recent[key] = now
+        -- A muted original sound still outranks a bridge estimate. Only
+        -- scheduled feedback can suppress a subsequent same-source sound.
         state.bridge_recent[cross_key] = { time = now, source = source }
 
         local lower_event = string.lower(event)
@@ -302,7 +304,9 @@ function Adapter.Install(config, LoadLocalModule)
                 or string.find(lower_event, "charlie/attack", 1, true) ~= nil) then
             state.last_special_hurt_time = now
         end
-        ScheduleProfile(effect, entity, profile, volume, spatial, distance, source, params)
+        if ScheduleProfile(effect, entity, profile, volume, spatial, distance, source, params) then
+            state.recent[key] = now
+        end
         return true
     end
 
