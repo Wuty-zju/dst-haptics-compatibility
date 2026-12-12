@@ -1,5 +1,7 @@
 # Controller Acceptance Matrix / 手柄验收矩阵
 
+On December 13, the 1.6.4 review exercised the original 503 events through both sound hooks on simulated input types 1, 2, 7 and 11. The December 8 log records Workshop 1.5.0. USB, Bluetooth, Steam Input, remote game sessions and physical motors remain unverified for 1.6.4. [Evidence](reports/1.6.4-review.md)
+
 Code support means DST recognizes the device type and exposes it through `TheInputProxy`. Physical acceptance additionally requires a real motor test on that route; Lua cannot infer it.
 
 The 1.6.3 review on November 21 replayed output generation changes and live named sounds in Lua 5.1. The most recent local client log still shows the Workshop build 1.5.0. Physical results for 1.6.3 require device testing. [Review and evidence](reports/1.6.3-review.md)

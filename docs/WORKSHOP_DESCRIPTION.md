@@ -1,4 +1,4 @@
-# Workshop listing / 创意工坊文案 — 1.6.3
+# Workshop listing / 创意工坊文案 — 1.6.4
 
 Existing item: https://steamcommunity.com/sharedfiles/filedetails/?id=3805091756
 
@@ -26,7 +26,7 @@ Keep the existing item ID. This document does not itself upload content.
 [/list]
 
 [h2]范围和限制[/h2]
-1.6核对DST762172/build26474873的506条定义、503个唯一事件。事件在表中不代表远端触发一定可观察。
+1.6.4 已核对 DST 765779 / Steam build 27075228 的 506 条定义、503 个唯一事件。部分远程事件在客户端不可见。
 部分服务器声音绕过客户端Lua；新增光束只读真实loop/bigloop句柄，仍需远程实机确认可见性。
 100%表示兼容包络基准，不是原始波形逐采样复刻。DS4/DS5依赖DST或Steam Input提供rumble；不提供自适应扳机或DualSense高频触觉。完整物理连接矩阵尚未验收。
 
@@ -39,8 +39,8 @@ Core envelopes, spatial falloff and controller curves are approximations. Some s
 
 [url=https://github.com/Wuty-zju/dst-haptics-compatibility]Source, documentation and issues[/url]
 
-## 1.6.3 Change note
+## 1.6.4 Change note
 
-切回兼容模式或无缝换角色时，仍在播放的雨声可以继续震动。暂停恢复、换手柄后的新事件按当前输出状态去重。
+修正月亮积层末击、攻击冷却期间的误反馈及循环停止后的多余短震。减少声音钩子的临时内存分配。保留现有配置和设备响应。
 
-Rain and other live named sounds can resume after a seamless player swap or a switch back to Compatibility. Fresh events after pause or controller changes use the current output's deduplication history.
+Fixes the last lunar buildup strike, false hit estimates during cooldown and stale pulses after loop stops. Sound hooks allocate less memory. Existing settings and controller responses are unchanged.

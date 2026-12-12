@@ -33,7 +33,7 @@ python tools/agent_models.py sol gpt-6.1-sol gpt-6.2-sol gpt-6-astra gpt-6.2-ast
 
 ```powershell
 git worktree list
-git worktree add -b codex/<task> ../dst-haptics-worktrees/<task> <baseline-commit>
+git worktree add -b codex/<task> .worktrees/<task> <baseline-commit>
 ```
 
 工作树与现有任务不得重名。协作约定通过分支、路径和提交落实。每会话的并发上限由宿主配置控制，多个主对话之间的写入所有权由任务登记协调。原始证据和发布成品分别存放在[工作区指南](WORKSPACE.md)列出的位置。[官方工作树说明](https://learn.chatgpt.com/docs/environments/git-worktrees)

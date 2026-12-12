@@ -1,5 +1,12 @@
 # Changelog / 更新日志
 
+## 1.6.4 — 2026-12-13
+
+- 月亮积层消失后仍能为已确认的末击保留月玻璃事件。攻击在预览前取消时，旧动作的确认不再触发近战估计。
+- 循环延迟回调与即时重混共用原采样的结束时间。参数强度为零的单次声音不再拦截紧随其后的同源有效反馈。
+- 声音钩子直接传回原始返回值，复用监听位置，卸载时释放观察函数。报告测试沿用主验证选定的 Lua 5.1。
+- The last lunar buildup strike keeps its mining cue. Cancelled attacks no longer borrow an earlier confirmation. Loop pulses expire on their sampled timeline, and a zero-gain parameter no longer blocks the next real sound. Sound hooks allocate less memory. [Review](docs/reports/1.6.4-review.md)
+
 ## 1.6.3 — 2026-11-21
 
 - 保留无缝换角色时仍在播放的世界声音。原生和诊断模式下开始的具名声音在切回兼容时重新确认句柄。
