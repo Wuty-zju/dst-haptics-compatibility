@@ -41,6 +41,13 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(checks[0]["status"], "FAIL")
         self.assertEqual(run.call_count, 1)
 
+    def test_report_subprocess_uses_the_selected_lua_runtime(self):
+        exe = {"kind": "executable", "executable": "custom path/lua51"}
+        dll = {"kind": "dll", "deps": "C:/Lua dependencies"}
+        self.assertEqual(verify.runtime_arguments(exe), ["--lua", exe["executable"]])
+        self.assertEqual(verify.runtime_arguments(dll), ["--lua-deps", dll["deps"]])
+        self.assertEqual(verify.runtime_arguments(None), [])
+
     def test_dll_test_commands_always_pass_dependency_directory(self):
         runtime = {"kind": "dll", "deps": "C:/Lua dependencies"}
         for test in (*verify.PORTABLE_TESTS, "test_original_haptics.lua"):
