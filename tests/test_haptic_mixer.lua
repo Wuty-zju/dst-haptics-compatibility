@@ -19,6 +19,8 @@ local state = { config = {}, loops = {}, generation = 0, loop_revision = 0, metr
 local magnitudes, durations, removes, playback_queries = {}, {}, 0, 0
 local queued = {}
 local output_allowed, change_controller = true, false
+local game_time = 0
+function GetTime() return game_time end
 TheInputProxy = {
     AddVibration = function(_, _, duration, magnitude)
         magnitudes[#magnitudes + 1] = magnitude
@@ -175,4 +177,56 @@ CheckLighterRemoval(nil, 0)
 CheckLighterRemoval(0.08, 0) -- Same gain, but the survivor ends before this segment.
 CheckLighterRemoval(0.10, 1)
 CheckLighterRemoval(nil, 0, true) -- A replacement owns the name, but has not been sampled.
-print("loop mixer tests passed: sampled gain, immediate stops, and supported delayed segments")
+
+-- The native scheduler rounds both positive delays up to the first tick and
+-- does not order callbacks within that tick. The lighter segment is already
+-- over at that point, and only the remaining part of the hail pulse is due.
+state.loops, queued = {}, {}
+local varg = Emitter()
+varg.playing = true
+local varg_effect = { event = "rifts3/mutated_varg/blast_lp", vibration_intensity = 1 }
+loops.Register(varg_effect, varg, nil, "loop", 0.8, { duration = 0.02, factor = 1 })
+loops.Register(lighter_effect, tree, nil, "torch", 0.6, { duration = 0.03, factor = 1 })
+loops.Register(hail_effect, rain, nil, "rain", 0.25, profile)
+local before = #magnitudes
+loops.Refresh()
+assert(#magnitudes == before + 1 and magnitudes[#magnitudes] == 0.8 and #queued == 2)
+game_time = 1 / 30
+queued[2]()
+queued[1]()
+assert(#magnitudes == before + 2 and magnitudes[#magnitudes] == 0.25,
+    "a late callback replayed the expired lighter segment over hail")
+assert(math.abs(durations[#durations] - (0.10 - game_time)) < 1e-9,
+    "the delayed hail segment outlived its sampled duration")
+
+-- Shelter can stop ambient hail while a shorter lighter pulse has already
+-- elapsed. The immediate remix must leave the lighter quiet until its sample.
+state.loops, queued = {}, {}
+game_time = 0
+loops.Register(hail_effect, rain, nil, "rain", 0.25, profile)
+loops.Register(lighter_effect, tree, nil, "torch", 0.6, { duration = 0.02, factor = 1 })
+before = #magnitudes
+loops.Refresh()
+assert(#magnitudes == before + 1 and magnitudes[#magnitudes] == 0.6 and #queued == 1)
+game_time = 1 / 30
+loops.Remove(rain, "rain")
+queued[1]()
+assert(#magnitudes == before + 1, "stopping hail replayed the expired lighter contribution")
+game_time = 3 / 30
+loops.Refresh()
+assert(#magnitudes == before + 2 and durations[#durations] == 0.02, "the next sample did not renew the live lighter")
+
+-- Killing a short contribution must still restore the longer live one for
+-- the rest of its sample, even before that contribution's scheduled tail.
+loops.Register(lighter_effect, tree, nil, "torch", 0.6, { duration = 0.05, factor = 1 })
+loops.Register(hail_effect, rain, nil, "rain", 0.25, profile)
+loops.Refresh()
+game_time = 4 / 30
+before = #magnitudes
+loops.Remove(tree, "torch")
+assert(#magnitudes == before + 1 and magnitudes[#magnitudes] == 0.25,
+    "stopping the lighter did not restore the live hail contribution")
+assert(math.abs(durations[#durations] - (0.10 - 1 / 30)) < 1e-9,
+    "an immediate remix extended the live hail contribution")
+
+print("loop mixer tests passed: sampled gain, immediate stops, and segment deadlines")

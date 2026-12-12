@@ -10,7 +10,9 @@ function Loops.New(state, d)
     local MapIntensity, EffectScale = d.MapIntensity, d.EffectScale
     local CalibratePulse, OutputAllowed = d.CalibratePulse, d.OutputAllowed
     local SuppressNative = d.SuppressNative
+    local GetTime = G.GetTime or G.GetTimeRealSeconds
     local loop_channel = G.VIBRATION_BLOOD_OVER or 2
+    local sample_time
     local function LoopKey(emitter, name)
         return tostring(emitter) .. "|" .. tostring(name)
     end
@@ -33,9 +35,9 @@ function Loops.New(state, d)
         return entity == nil or entity.IsValid == nil or entity:IsValid()
     end
 
-    local function EmitSegment(segment)
+    local function EmitSegment(segment, duration)
         SuppressNative()
-        G.TheInputProxy:AddVibration(loop_channel, segment.duration, segment.magnitude, false)
+        G.TheInputProxy:AddVibration(loop_channel, duration, segment.magnitude, false)
         state.had_loop_output = true
         state.metrics.pulses = state.metrics.pulses + 1
     end
@@ -61,6 +63,10 @@ function Loops.New(state, d)
         local allowed = OutputAllowed()
         state.loop_revision = state.loop_revision + 1
         local revision, generation = state.loop_revision, state.generation
+        local now = GetTime()
+        -- Only a regular sample starts a new pulse lifetime.
+        if not remix then sample_time = now end
+        local elapsed = now - sample_time
         local contributions = allowed and {} or nil
         for key, loop in pairs(state.loops) do
             -- Entity lifetime is independent of whether a controller can play.
@@ -82,10 +88,12 @@ function Loops.New(state, d)
                         * EffectScale(loop.effect, loop.profile, "_duration")
                     if magnitude > 0 and duration_scale > 0 then
                         local duration, calibrated = CalibratePulse(loop.profile.duration, magnitude, duration_scale)
-                        contributions[#contributions + 1] = {
-                            duration = duration, magnitude = calibrated, key = key, loop = loop,
-                        }
-                        loop.mixed_revision = revision
+                        if duration > elapsed then
+                            contributions[#contributions + 1] = {
+                                duration = duration - elapsed, magnitude = calibrated, key = key, loop = loop,
+                            }
+                            loop.mixed_revision = revision
+                        end
                     end
                 elseif not remix then
                     state.loops[key] = nil
@@ -98,16 +106,19 @@ function Loops.New(state, d)
         for i = 1, #segments do
             local segment = segments[i]
             if segment.delay == 0 then
-                EmitSegment(segment)
-            elseif segment.delay < 0.085 then
-                -- The next periodic sample replaces later segments. Never leave
-                -- callbacks queued beyond that sample merely to invalidate them.
+                EmitSegment(segment, segment.duration)
+            elseif elapsed + segment.delay < 0.085 then
+                -- The next periodic sample replaces segments beyond this interval.
                 G.scheduler:ExecuteInTime(segment.delay, function()
                     -- Native FX can retire without calling KillSound. Keep the
                     -- planned segment only if a live source covers its full span.
-                    if IsCurrentMix(revision, generation) and OutputAllowed() and IsCurrentMix(revision, generation)
-                        and HasLiveSupport(segment, contributions) then
-                        EmitSegment(segment)
+                    if IsCurrentMix(revision, generation) and OutputAllowed() and IsCurrentMix(revision, generation) then
+                        -- DST wakes callbacks on simulation ticks, after some segments have ended.
+                        local late = math.max(0, GetTime() - now - segment.delay)
+                        local remaining = segment.duration - late
+                        if remaining > 0 and HasLiveSupport(segment, contributions) then
+                            EmitSegment(segment, remaining)
+                        end
                     end
                 end)
             end
