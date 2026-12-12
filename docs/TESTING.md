@@ -66,6 +66,8 @@ python tools/build_haptics_report.py --scripts $scripts --audit .local/evidence/
 
 1.6.3 增加同世界无缝换角、从原生或诊断模式恢复持续声、换手柄及暂停跨代次去重的回放。Windows CI 用未跟踪 Lua 验证 ZIP 排除规则，改变源文件的时间和文本换行后重建并比较 ZIP、校验文件与预览图。[本版审查](reports/1.6.3-review.md)
 
+1.6.4 复核月亮积层末击、缺少预览的确认、同 tick 循环尾段、静音参数和被其他 Mod 保留的旧包装。报告子进程继承验证入口选定的 Lua 参数。指定独立可执行文件时，即使 PATH 中没有 Lua，报告回归也应运行。可执行文件路径逐文件检查语法，DLL 路径合并为一项，汇总检查数会不同。另查 `python-unittests` 的实际执行和跳过数。[本版审查](reports/1.6.4-review.md)
+
 ## Physical acceptance / 物理验收
 
 连续工具节奏、挥动/命中、当地受击、Boss近/远、UI、具名loop、退出世界、暂停、

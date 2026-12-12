@@ -150,6 +150,39 @@ local function LoadLocalModule(relative)
 end
 
 local Adapter = LoadLocalModule("scripts/haptic_adapter.lua")
+-- A later mod can keep a hook alive after removal. It must retain neither
+-- the old observer nor its state. Exercise zero results and trailing nils too.
+do
+    local original = SoundEmitter.PlaySound
+    SoundEmitter.PlaySound = function(...)
+        if select("#", ...) == 0 then return end
+        return ...
+    end
+    local hooks = LoadLocalModule("scripts/haptic_hooks.lua")
+    local util = LoadLocalModule("scripts/haptic_util.lua")
+    local weak = setmetatable({}, { __mode = "v" })
+    local calls = 0
+    local function RetainHook()
+        local state = { installed = true }
+        weak[1] = state
+        local remove = hooks.Install(state, { play = function()
+            calls = calls + 1
+            error("observer failure")
+        end }, util, function() error("reporter failure") end)
+        local retained = SoundEmitter.PlaySound
+        assert(select("#", retained()) == 0)
+        assert(select("#", retained("a", nil, "b", nil, nil)) == 5)
+        local first, gap, last = retained("a", nil, "b", nil)
+        assert(first == "a" and gap == nil and last == "b")
+        SoundEmitter.PlaySound = function(...) return retained(...) end
+        remove()
+    end
+    RetainHook()
+    collectgarbage("collect")
+    assert(weak[1] == nil, "retained hook kept the retired adapter alive")
+    assert(select("#", SoundEmitter.PlaySound(1, nil)) == 2 and calls == 3)
+    SoundEmitter.PlaySound = original
+end
 -- A previously loaded mod has already wrapped PlaySound. Our hook must chain
 -- it, including the nil gap and trailing arguments in the engine signature.
 local prior_calls, prior_tail = 0, nil
@@ -286,7 +319,11 @@ before = #vibrations
 SoundEmitter.PlaySound(Emitter(far_boss), "test/boss/step")
 assert(#vibrations == before, "far boss was not filtered")
 
-local listener_a, listener_b = Sim:SetListener(100, 20, 0)
+Sim:SetListener(1, 2, 3)
+local position = api.GetState().listener_position
+local listener_a, listener_b = Sim:SetListener(100, 20, 0, 0, 1, 0, 1, 0, 0)
+assert(position == api.GetState().listener_position and position[1] == 100 and position[2] == 20
+    and position[3] == 0, "listener storage should update in place")
 assert(listener_a == "listener-ok" and listener_b == 100, "Sim.SetListener return values changed")
 now = now + 1
 before = #vibrations
@@ -973,6 +1010,26 @@ now = first_sound + 0.1
 assert(output_api.Emit("test/player", player, { source = "server_confirmed_work", semantic_key = "distinct" }),
     "rejected sound replay extended cross-route dedupe")
 assert(#vibrations == before + 2)
+
+-- A silent parameter must not consume the next real sound's dedupe window.
+now = now + 1
+before = #vibrations
+local footstep = "dontstarve/characters/walter/woby/big/footstep"
+SoundEmitter.PlaySoundWithParams(player_emitter, footstep, { intensity = 0 })
+assert(#vibrations == before)
+now = now + 0.033
+SoundEmitter.PlaySoundWithParams(player_emitter, footstep, { intensity = 1 })
+assert(#vibrations == before + 1, "a silent parameter swallowed the next footstep")
+SoundEmitter.PlaySoundWithParams(player_emitter, footstep, { intensity = 1 })
+assert(#vibrations == before + 1, "the audible footstep did not start a dedupe window")
+now = now + 1
+before = #vibrations
+SoundEmitter.PlaySound(player_emitter, "test/player", nil, 0)
+assert(#vibrations == before)
+-- Keep the native sound authoritative over the action bridge even when
+-- the original volume explicitly muted the effect.
+assert(not output_api.Emit("test/player", player, { source = "server_confirmed_work" }))
+assert(#vibrations == before, "the action bridge overrode a muted sound")
 output_api.Shutdown()
 
 print("adapter behavior tests passed")

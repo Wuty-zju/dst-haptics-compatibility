@@ -1,6 +1,6 @@
 # 证据索引 / Evidence register
 
-复核于 2026-11-21。本轮基线为 1.6.2 发布后的 main `6a4bd00`。
+复核于 2026-12-13。本轮基线为 1.6.3 发布后的 main `52a269f`。
 本索引记录结论的来源和边界，不把聊天或报告中的断言自动升级成复测证据。
 
 | ID | 结论 | 证据类别与日期 | 材料 / 局限 |
@@ -34,6 +34,9 @@
 | E27 | 三类循环衔接、过期尾段、输出恢复去重和发布输入边界均有修复前后复现 | 本机 Lua 5.1、真实原版事件、独立 PR、发布探针 | [1.6.3 审查](../reports/1.6.3-review.md) |
 | E28 | 1.6.2 候选的 26 个文件已归档，字节与前后 SHA-256 相同 | archive/2026-11-21/manifest.json，原始清单保留 | [工作区位置](WORKSPACE.md) |
 | E29 | 1.6.3 已发布，线上 ZIP 与本机候选哈希相同，线上三个附件匹配 GitHub 的 digest | 标签、发布工作流与二次下载验证 | [发布凭证](../reports/1.6.3-release-receipt.md) |
+| E30 | 本机 DST 765779，Steam build 27075228。4,112 个安装包成员与新快照逐项相同 | 12 月 13 日实读安装包与 Steam 版本响应。新增 3 个文件，48 个变化，原版事件表未变 |
+| E31 | 本机 26 份日志中 17 份记录过本项目加载，均为工坊 1.5.0 | 含 12 月 8 日的最新日志。没有本版物理震动或实际加载证据 |
+| E32 | 五项独立复核以及四种设备类型、两条声音入口的 4,024 次正向代理回放 | [1.6.4 审查](../reports/1.6.4-review.md)。本机原版调度器测试单独核对循环过期时间 |
 
 ## 输入和成品哈希
 
@@ -41,12 +44,15 @@
 |---|---|
 | 1.5.0 发布ZIP | `240dc01da7bce4601f6264759002b00c0cb76ce7c971cee9f287f16329468041` |
 | 1.5.0 Workshop preview | `b9710dce343bf80b799b7ace57a61cffed013eee97f9c01795238a28a8118cbb` |
-| 当前 scripts.zip | `733a0f7f97ace5a76aa5acee95405a6ec01697d93d844eeb4ecce7c001306980` |
+| 762172 scripts.zip | `733a0f7f97ace5a76aa5acee95405a6ec01697d93d844eeb4ecce7c001306980` |
+| 765779 scripts.zip | `c29a5b6965c713665eaee2fd24cc18a1c499ae5569a3d93fe4b71dec062f07ba` |
 | 当前 haptics.lua | `e54ee51bd9cf3c0a682375dc5c5962b1e3eaa3307e131fc61c5088d3cc70f5b0` |
 | 9月旧 haptics.lua | `9fc8b8637971daceb71cadca1ef15a3b6d46218c7f39729c767eb51dffa7063c` |
 | 归档manifest | `94e817c842e6d03972dcd2bf7b46f14a3b06b3bbd9692573367fa1f91aff6572` |
 
 ## 本地原始材料
+
+本轮的 `.local/evidence/2026-12-13-review/` 保存原版输入、分支和日志索引、修复前后回放、验证 JSON 及运行时导出。首先查看 `baseline/snapshot.json`、`scripts-delta.json`、`logs.json` 和 `matrix-integration.txt`。
 
 11 月 18 日复核位于 `.local/evidence/2026-11-18-review/`，其中记录已逐文件核对的原版路径、安全归档的日志和新的回归结果。
 
@@ -55,7 +61,7 @@ github-release.json、native-delta.json、native/scripts/ 和 audit/。这些材
 测试的 JSON 与实际命令单独保留，路径见工作区报告。
 
 归档：`archive/2026-11-15/`，包含旧 work、旧 build、历史 outputs 和完整路径/hash清单。
-外部手工卸载备份仍位于用户的 DST Mod Backups 目录，没有移动或删除。
+手工卸载备份于 12 月 8 日转存至 `archive/2026-12-08/install-backups/`，保留原路径链接。
 
 ## 新证据的最小字段
 

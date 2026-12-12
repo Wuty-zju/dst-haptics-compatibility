@@ -1,6 +1,7 @@
 GLOBAL = _G
 FRAMES = 1 / 30
 EQUIPSLOTS = { HANDS = "hands" }
+ACTIONS = { REMOVELUNARBUILDUP = {} }
 TheWorld = { ismastersim = false }
 local stategraph_postinit, world_postinit
 local queued, emitted, preview_calls = {}, {}, {}
@@ -107,8 +108,13 @@ local root = assert(os.getenv("DST_HAPTICS_MOD_ROOT"), "DST_HAPTICS_MOD_ROOT is 
 local Bridge = dofile(root .. "/scripts/client_action_bridge.lua")
 local cleanup = assert(Bridge.Install(api))
 local original_postinit = stategraph_postinit
-local function EmptyState()
+local attack_in_cooldown = false
+local function PreviewState(name)
     return { onenter = function(inst, ...)
+        if name == "attack" and attack_in_cooldown then
+            inst:ClearBufferedAction()
+            return
+        end
         inst:PerformPreviewBufferedAction(...)
         return "state", nil, false
     end }
@@ -116,7 +122,7 @@ end
 local sg = { name = "wilson_client", states = {} }
 player.sg.sg = sg
 for _, state in ipairs({ "chop_start", "mine_start", "hammer_start", "dig_start", "attack" }) do
-    sg.states[state] = EmptyState()
+    sg.states[state] = PreviewState(state)
 end
 stategraph_postinit(sg)
 local function Action(kind, invobject)
@@ -132,7 +138,7 @@ end
 local function Start(state, kind, invobject)
     local action = Action(kind, invobject)
     player.bufferedaction = action
-    authoritative_state = string.lower(kind)
+    authoritative_state = state:gsub("_start$", "")
     sg.states[state].onenter(player)
     return action
 end
@@ -181,6 +187,22 @@ target.valid, target.tags.mushtree, target.tags.moonglass = true, nil, true
 Start("mine_start", "MINE", weapon); target.valid = false; Ack(); RunQueued()
 assert(emitted[#emitted].event == "turnoftides/common/together/moon_glass/mine")
 target.valid, target.tags.moonglass = true, nil
+
+-- The final lunar buildup strike plays mining audio before removing the tag
+-- from the still-valid target. The removal can arrive before the action ack.
+for _, repeat_on_server in ipairs({ false, true }) do
+    target.tags.LunarBuildup = true
+    Start("mine_start", ACTIONS.REMOVELUNARBUILDUP, weapon)
+    if repeat_on_server then Ack(); RunQueued() end
+    target.tags.LunarBuildup = nil
+    local before_removal_ack = #emitted
+    Ack(); RunQueued()
+    assert(#emitted == before_removal_ack + 1
+        and emitted[#emitted].event == "turnoftides/common/together/moon_glass/mine",
+        "the final lunar buildup strike lost its moon glass event")
+    ExpectNoOutput(function() Ack(); RunQueued() end, "finished lunar buildup kept its repeat context")
+end
+
 weapon.hit_skin_sound = "test/hammer_skin"
 Start("hammer_start", "HAMMER"); Ack(); RunQueued()
 assert(emitted[#emitted].event == "test/hammer_skin", "hand-slot tool skin sound was lost")
@@ -200,6 +222,12 @@ flags.combat, flags.hurt = true, true
 Start("attack", "ATTACK"); Ack(); RunQueued()
 assert(emitted[#emitted].event == "dontstarve/impacts/impact_flesh_med_sharp", "normal ATTACK has no invobject; equipped weapon must resolve sharp")
 assert(emitted[#emitted].source == "server_confirmed_combat_approx")
+-- The client attack state can exit on cooldown without previewing. A pending
+-- classified ack from an earlier action can arrive before deferred Fail cleanup.
+attack_in_cooldown = true
+Start("attack", "ATTACK")
+ExpectNoOutput(function() Ack(); RunQueued() end, "an unpreviewed attack consumed a pending ack")
+attack_in_cooldown = false
 Start("attack", "ATTACK"); flags.combat = false
 ExpectNoOutput(function() Ack(); RunQueued() end, "disabled combat approximation survived acknowledgement")
 flags.combat = true

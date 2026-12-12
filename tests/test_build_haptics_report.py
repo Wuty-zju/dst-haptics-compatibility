@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -60,8 +61,9 @@ class HapticsReportTests(unittest.TestCase):
         )
 
     def run_with_lua(self, *args):
-        result = self.run_report(*args)
-        if "No usable Lua 5.1 runtime" in result.stderr:
+        runtime_args = json.loads(os.environ.get("DST_HAPTICS_TEST_LUA_ARGS", "[]"))
+        result = self.run_report(*runtime_args, *args)
+        if not runtime_args and "No usable Lua 5.1 runtime" in result.stderr:
             self.skipTest("Lua 5.1 is unavailable")
         return result
 

@@ -151,6 +151,15 @@ def lua_test_command(runtime, root, test_name, original_scripts=None):
     return command
 
 
+def runtime_arguments(runtime):
+    """Forward the verified interpreter to tests that run the report CLI."""
+    if runtime is None:
+        return []
+    if runtime["kind"] == "executable":
+        return ["--lua", runtime["executable"]]
+    return ["--lua-deps", runtime["deps"]]
+
+
 def lua_string(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace(
         "\n", "\\n"
@@ -329,6 +338,7 @@ def collect_report(args, root):
     if python_tests:
         env = os.environ.copy()
         env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["DST_HAPTICS_TEST_LUA_ARGS"] = json.dumps(runtime_arguments(runtime))
         report["checks"].append(run_command("python-unittests", [
             sys.executable, "-B", "-m", "unittest", "discover",
             "-s", str(root / "tests"), "-p", "test_*.py",
