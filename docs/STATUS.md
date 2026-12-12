@@ -1,6 +1,6 @@
 # 当前状态 / Current status
 
-2026-12-13 · 1.6.4 维护版。[复审报告](reports/1.6.4-review.md) · [任务交接](tasks/2026-12-13-release-1.6.4.md) · [上版发布凭证](reports/1.6.3-release-receipt.md)
+2026-12-13 · [1.6.4 已正式发布](https://github.com/Wuty-zju/dst-haptics-compatibility/releases/tag/v1.6.4)，标签提交 `6fdf38f`。三个附件已下载复验。[复审报告](reports/1.6.4-review.md) · [发布凭证](reports/1.6.4-release-receipt.md) · [任务交接](tasks/2026-12-13-release-1.6.4.md)
 
 | 项目 | 核对结果 |
 |---|---|
