@@ -1,11 +1,9 @@
 local G = GLOBAL
-local unpack = G.unpack
 local pairs = G.pairs
 local next = G.next
 local pcall = G.pcall
 local rawget = G.rawget
 local rawset = G.rawset
-local select = G.select
 local tostring = G.tostring
 local type = G.type
 
@@ -32,7 +30,7 @@ function Adapter.Install(config, LoadLocalModule)
     end
 
     local Util = LoadLocalModule("scripts/haptic_util.lua")
-    local Pack, Clamp, NumberOr = Util.Pack, Util.Clamp, Util.NumberOr
+    local Clamp, NumberOr = Util.Clamp, Util.NumberOr
     local Registry = LoadLocalModule("scripts/haptic_registry.lua")
     local Device = LoadLocalModule("scripts/haptic_device.lua")
     local Spatial = LoadLocalModule("scripts/haptic_spatial.lua")
@@ -361,8 +359,10 @@ function Adapter.Install(config, LoadLocalModule)
 
     state.unhook = Hooks.Install(state, {
         play = function(emitter, event, name, volume, params)
-            local current = name ~= nil and state.loops[loops.Key(emitter, name)] or nil
-            if current ~= nil and current.effect.event ~= event then loops.Remove(emitter, name) end
+            if name ~= nil and next(state.loops) ~= nil then
+                local current = state.loops[loops.Key(emitter, name)]
+                if current ~= nil and current.effect.event ~= event then loops.Remove(emitter, name) end
+            end
             HandleSound(emitter, event, name, volume, params)
         end,
         kill = loops.Remove, kill_all = loops.RemoveEmitter,
