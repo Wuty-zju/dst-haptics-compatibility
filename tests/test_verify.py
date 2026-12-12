@@ -16,6 +16,14 @@ SPEC.loader.exec_module(verify)
 
 
 class VerifyTests(unittest.TestCase):
+    def test_linked_worktree_pointer_is_not_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".git").write_text("gitdir: ../.git/worktrees/review\n", encoding="utf-8")
+            (root / ".gitignore").touch()
+            (root / "modmain.lua").touch()
+            self.assertEqual(verify.source_files(root), [root / ".gitignore", root / "modmain.lua"])
+
     def test_existing_report_is_never_overwritten_or_verified(self):
         with tempfile.TemporaryDirectory() as directory:
             report = Path(directory) / "evidence.json"
