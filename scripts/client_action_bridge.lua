@@ -95,7 +95,8 @@ local function CanResolveMeleeHit(inst, target)
     return (ax - bx)^2 + (ay - by)^2 + (az - bz)^2 <= range^2
 end
 
-local function ResolveWorkEvent(kind, inst, target, weapon)
+local function ResolveWorkEvent(inst, capture)
+    local kind, target, weapon = capture.kind, capture.target, capture.weapon
     if kind == "chop" then
         if HasTag(inst, "beaver") then
             return "dontstarve/characters/woodie/beaver_chop_tree"
@@ -108,7 +109,7 @@ local function ResolveWorkEvent(kind, inst, target, weapon)
     elseif kind == "mine" then
         if HasTag(target, "frozen") then
             return "dontstarve_DLC001/common/iceboulder_hit"
-        elseif HasAnyTag(target, "moonglass", "LunarBuildup", "crystal") then
+        elseif capture.removing_lunar_buildup or HasAnyTag(target, "moonglass", "LunarBuildup", "crystal") then
             return "turnoftides/common/together/moon_glass/mine"
         end
         return "dontstarve/wilson/use_pick_rock"
@@ -211,7 +212,10 @@ function Bridge.Install(api)
             captured_at = Now(), generation = Generation(),
         }
         if kind ~= "attack" then
-            capture.work_event = ResolveWorkEvent(kind, inst, capture.target, capture.weapon)
+            -- Mining FX plays before the last removal clears the replicated tag.
+            capture.removing_lunar_buildup = kind == "mine" and G.ACTIONS ~= nil
+                and action.action == G.ACTIONS.REMOVELUNARBUILDUP
+            capture.work_event = ResolveWorkEvent(inst, capture)
         end
         captures[inst] = capture
         if action.AddFailAction ~= nil then
@@ -323,7 +327,7 @@ function Bridge.Install(api)
             local repeated = capture == nil
             if repeated then capture = work_contexts[inst] end
             work_contexts[inst] = nil
-            if capture == nil or not IsValid(inst) or not CanObserve()
+            if capture == nil or capture.awaiting_preview or not IsValid(inst) or not CanObserve()
                 or capture.generation ~= Generation()
                 or data ~= nil and data.action ~= nil and data.action ~= capture.action then return end
             local now = Now()
@@ -341,14 +345,15 @@ function Bridge.Install(api)
                 event = ResolveImpactSound(capture.target, capture.weapon)
                 emitter, source = capture.target, "server_confirmed_combat_approx"
             else
-                event = IsValid(capture.target)
-                    and ResolveWorkEvent(capture.kind, inst, capture.target, capture.weapon) or capture.work_event
+                local target_valid = IsValid(capture.target)
+                event = target_valid and ResolveWorkEvent(inst, capture) or capture.work_event
                 emitter = capture.kind == "chop" and capture.target or inst
                 if not IsValid(emitter) then emitter = inst end
                 source = "server_confirmed_work"
                 -- The audited server repeat reuses this action/target. Require
                 -- the matching authoritative work state on every later ack.
-                if IsValid(capture.target) then
+                if target_valid
+                    and (not capture.removing_lunar_buildup or HasTag(capture.target, "LunarBuildup")) then
                     capture.last_ack = now
                     work_contexts[inst] = capture
                 end
