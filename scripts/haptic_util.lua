@@ -1,9 +1,4 @@
 -- Small pure helpers shared by the client pipeline.
-local select = GLOBAL.select
-local function Pack(...)
-    return { n = select("#", ...), ... }
-end
-
 local function Clamp(value, minimum, maximum)
     if value < minimum then
         return minimum
@@ -18,5 +13,4 @@ local function NumberOr(value, fallback)
         and value ~= math.huge and value ~= -math.huge and value or fallback
 end
 
-
-return { Pack = Pack, Clamp = Clamp, NumberOr = NumberOr }
+return { Clamp = Clamp, NumberOr = NumberOr }
